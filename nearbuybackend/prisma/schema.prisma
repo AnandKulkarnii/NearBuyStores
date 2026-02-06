@@ -1,0 +1,174 @@
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id                Int               @id @default(autoincrement())
+  email             String            @unique
+  phoneNumber       String            @unique
+  password          String
+  type              String?
+  role              String
+  requests          Request[]         @relation("CustomerRequests")
+  retailerRequests  RetailerRequest[] @relation("RetailerRequests")
+  messages          ChatMessage[]
+  address           String?
+  lat               String?
+  lng               String?
+  isVerified        Boolean           @default(false)
+  ads               Ad[]              @relation("RetailerAds")
+  customerPosts     Post[]            @relation("CustomerPosts")
+  retailerPosts     Post[]            @relation("RetailerPosts")
+  products          UploadProduct[]
+  Like              Like[]
+  Coupon            Coupon[]
+  sentInquiries     InquiryMessage[]  @relation("SentInquiries")
+  receivedInquiries InquiryMessage[]  @relation("ReceivedInquiries")
+}
+
+model Product {
+  id       Int       @id @default(autoincrement())
+  name     String
+  category String
+  image    String // New field for product image URL
+  requests Request[]
+}
+
+model Request {
+  id               Int               @id @default(autoincrement())
+  productId        Int
+  customerId       Int
+  product          Product           @relation(fields: [productId], references: [id])
+  customer         User              @relation("CustomerRequests", fields: [customerId], references: [id])
+  retailerRequests RetailerRequest[]
+  messages         ChatMessage[]
+  status           String
+  type             String?
+  lat              String?
+  lng              String?
+  expectedPrice    Int?              @default(0)  
+  createdAt        DateTime          @default(now())
+  firstAcceptedAt  DateTime?
+  acceptedAt       DateTime?
+  isDeleted        Boolean           @default(false)
+}
+
+model RetailerRequest {
+  id         Int           @id @default(autoincrement())
+  requestId  Int
+  retailerId Int
+  status     String
+  request    Request       @relation(fields: [requestId], references: [id])
+  retailer   User          @relation("RetailerRequests", fields: [retailerId], references: [id])
+  messages   ChatMessage[]
+  createdAt  DateTime      @default(now())
+  rejectedAt DateTime?
+  acceptedAt DateTime?
+  isDeleted  Boolean       @default(false)
+
+  @@unique([retailerId, requestId])
+}
+
+model ChatMessage {
+  id                Int             @id @default(autoincrement())
+  requestId         Int
+  retailerRequestId Int
+  senderId          Int
+  message           String
+  createdAt         DateTime        @default(now())
+  request           Request         @relation(fields: [requestId], references: [id])
+  retailerRequest   RetailerRequest @relation(fields: [retailerRequestId], references: [id])
+  sender            User            @relation(fields: [senderId], references: [id])
+}
+
+model Ad {
+  id         Int      @id @default(autoincrement())
+  retailerId Int
+  retailer   User     @relation("RetailerAds", fields: [retailerId], references: [id])
+  image      String
+  link       String
+  region     String // Region where the ad should be shown
+  lat        String // Latitude of ad center point
+  lng        String // Longitude of ad center point
+  radius     Float // Radius in kilometers where ad should be shown
+  status     String // active, inactive
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model Post {
+  id          Int      @id @default(autoincrement())
+  description String
+  image       String
+  rating      Int
+  customerId  Int
+  retailerId  Int
+  lat         String
+  lng         String
+  createdAt   DateTime @default(now())
+  likes       Like[]
+  coupons     Coupon[]
+  isDeleted   Boolean  @default(false)
+  customer    User     @relation("CustomerPosts", fields: [customerId], references: [id])
+  retailer    User     @relation("RetailerPosts", fields: [retailerId], references: [id])
+}
+
+model Like {
+  id        Int      @id @default(autoincrement())
+  postId    Int
+  userId    Int
+  createdAt DateTime @default(now())
+  post      Post     @relation(fields: [postId], references: [id])
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@unique([postId, userId])
+}
+
+model Coupon {
+  id         Int       @id @default(autoincrement())
+  code       String    @unique
+  discount   Float
+  postId     Int
+  retailerId Int
+  isUsed     Boolean   @default(false)
+  redeemedAt DateTime?
+  expiresAt  DateTime
+  createdAt  DateTime  @default(now())
+  post       Post      @relation(fields: [postId], references: [id])
+  retailer   User      @relation(fields: [retailerId], references: [id])
+}
+
+model UploadProduct {
+  id          Int              @id @default(autoincrement())
+  name        String
+  description String
+  category    String
+  image       String
+  retailerId  Int              @map("retailer_id")
+  retailer    User             @relation(fields: [retailerId], references: [id])
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+  isDeleted   Boolean          @default(false)
+  inquiries   InquiryMessage[]
+}
+
+model InquiryMessage {
+  id         Int      @id @default(autoincrement())
+  message    String
+  senderId   Int
+  receiverId Int
+  productId  Int
+  isDeleted  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  // Relations
+  sender   User           @relation("SentInquiries", fields: [senderId], references: [id])
+  receiver User           @relation("ReceivedInquiries", fields: [receiverId], references: [id])
+  product  UploadProduct? @relation(fields: [productId], references: [id])
+}
